@@ -1,0 +1,6 @@
+{
+  "name": "br.com.clicktv.service",
+  "version": "1.0.0",
+  "description": "Click TV - pedidos à API do servidor IPTV",
+  "main": "service.js"
+}

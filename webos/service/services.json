@@ -1,0 +1,7 @@
+{
+  "id": "br.com.clicktv.service",
+  "description": "Click TV service",
+  "services": [
+    { "name": "br.com.clicktv.service", "description": "Pedidos HTTP da API Xtream" }
+  ]
+}

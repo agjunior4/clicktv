@@ -1,0 +1,116 @@
+# Gera o app do iPhone (ClickTV.ipa) num Mac do GitHub e publica para testadores.
+# Os testadores instalam pelo SideStore (ou AltStore) adicionando a "fonte":
+#   https://github.com/<dono>/<repositório>/releases/latest/download/source.json
+# Rodar: aba Actions > "iPhone (link para testadores)" > Run workflow. Também roda a cada push na main.
+name: iPhone (link para testadores)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'ios-src/**', 'ios-app/**', 'scripts/build-ios.js', 'package.json', '.github/workflows/ios.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependências (sem baixar o Electron)
+        run: npm ci --ignore-scripts
+
+      - name: Monta o app (mesmo código do Mac e da LG)
+        run: |
+          node scripts/build-ios.js --web
+          npx cap sync ios
+
+      - name: Compila para iPhone (sem assinatura — o SideStore assina na instalação)
+        run: |
+          xcodebuild -project ios-app/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+          test -d build-ios/Build/Products/Release-iphoneos/App.app
+
+      - name: Empacota ClickTV.ipa e a fonte do SideStore
+        id: pack
+        env:
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_number }}
+        run: |
+          mkdir -p out/Payload
+          cp -R build-ios/Build/Products/Release-iphoneos/App.app out/Payload/
+          (cd out && zip -qry ClickTV.ipa Payload)
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="ios-v${VERSION}-${RUN}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          SIZE=$(stat -f%z out/ClickTV.ipa)
+          OWNER="${REPO%%/*}"
+          node - "$REPO" "$TAG" "$VERSION" "$RUN" "$SIZE" "$OWNER" > out/source.json <<'JS'
+          const [repo, tag, version, run, size, owner] = process.argv.slice(2);
+          const raw = `https://raw.githubusercontent.com/${repo}/${process.env.GITHUB_SHA}`;
+          console.log(JSON.stringify({
+            name: 'Click TV',
+            identifier: `io.github.${owner.toLowerCase()}.clicktv.source`,
+            subtitle: 'Versões de teste do Click TV para iPhone',
+            iconURL: `${raw}/ios-app/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`,
+            tintColor: '#E5FA00',
+            apps: [{
+              name: 'Click TV',
+              bundleIdentifier: 'br.com.clicktv.ios',
+              developerName: 'Click TV',
+              subtitle: 'Reprodutor de IPTV (Xtream Codes)',
+              localizedDescription: 'Click TV é um reprodutor de IPTV: entre com o servidor, usuário e senha enviados pelo seu provedor e assista canais ao vivo, guia de TV, filmes e séries. O Click TV não vende nem fornece conteúdo.',
+              iconURL: `${raw}/ios-app/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`,
+              tintColor: '#E5FA00',
+              category: 'entertainment',
+              screenshots: [],
+              versions: [{
+                version,
+                buildVersion: String(run),
+                date: new Date().toISOString(),
+                localizedDescription: `Versão ${version} (build ${run}).`,
+                downloadURL: `https://github.com/${repo}/releases/download/${tag}/ClickTV.ipa`,
+                size: Number(size),
+                minOSVersion: '15.0',
+              }],
+              appPermissions: { entitlements: [], privacy: {} },
+            }],
+            news: [],
+          }, null, 2));
+          JS
+          cat out/source.json
+
+      - name: Publica (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pack.outputs.tag }}
+          VERSION: ${{ steps.pack.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          SRC="https://github.com/${REPO}/releases/latest/download/source.json"
+          cat > notes.md <<EOF
+          **Click TV ${VERSION} para iPhone** (build ${{ github.run_number }})
+
+          Como instalar (testadores):
+          1. Tenha o **SideStore** (ou AltStore) no iPhone.
+          2. No SideStore: Sources (Fontes) > **+** > cole: \`${SRC}\`
+          3. Toque em **Click TV** > Instalar. Atualizações aparecem sozinhas.
+
+          Ou baixe o **ClickTV.ipa** abaixo e abra no SideStore (Meus Apps > +).
+          EOF
+          gh release create "$TAG" out/ClickTV.ipa out/source.json \
+            --repo "$REPO" --title "Click TV ${VERSION} (iPhone, build ${{ github.run_number }})" \
+            --notes-file notes.md --latest

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+entrega/
+dist-ios/
+dist-webos/
+build-ios/
+test/screenshots*/
+.DS_Store

@@ -1,0 +1,13 @@
+{
+  "appId": "br.com.clicktv.ios",
+  "appName": "Click TV",
+  "webDir": "dist-ios/www",
+  "backgroundColor": "#090909",
+  "ios": {
+    "path": "ios-app",
+    "contentInset": "never",
+    "backgroundColor": "#090909",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  }
+}
