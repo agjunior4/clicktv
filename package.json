@@ -16,9 +16,9 @@
     "postinstall": "node scripts/vendor.js"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.3.8",
-    "@capacitor/core": "^8.3.8",
-    "@capacitor/ios": "^8.3.8",
+    "@capacitor/cli": "8.3.7",
+    "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7",
     "@webos-tools/cli": "^3.2.6",
     "electron": "37.10.3",
     "electron-builder": "26.0.20",
