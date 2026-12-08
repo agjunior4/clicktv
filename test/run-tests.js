@@ -312,6 +312,93 @@ async function main() {
     assert(server.blockedBrowser.length === 0, 'pedidos com cabeçalho de navegador: ' + server.blockedBrowser.slice(0, 5).join(' | '));
   });
 
+  // ---------------- Reprodução difícil (como nos painéis reais) ----------------
+  const hard = await fake.start(0, { user: 'tv@demo', pass: 'demo' });
+  const audioOf = () => page.$eval('.player-video, .preview-video', (v) => v.webkitAudioDecodedByteCount);
+
+  await step('usuário com @: login e vídeo com o link igual ao do Android', async () => {
+    await page.click('.nav-item[title="Conta"]');
+    await page.click('.btn.danger');
+    await page.click('.dialog .btn.danger');
+    await page.waitForSelector('.login');
+    await page.fill('#server', hard.url);
+    await page.fill('#username', 'tv@demo');
+    await page.fill('#password', 'demo');
+    await page.click('button[type=submit]');
+    await page.waitForSelector('.hero-title');
+    await page.click('.nav-item[title="Ao vivo"]');
+    await page.click('.channel-row[data-id="101"]');
+    await waitPlaying('.preview-video');
+    const paths = hard.streamPaths.join(' ');
+    assert(paths.includes('/live/tv@demo/demo/101.ts') && !paths.includes('%40'), 'links de vídeo: ' + paths);
+    assert(hard.blockedBrowser.length === 0, 'pedidos de navegador: ' + hard.blockedBrowser.slice(0, 3).join(' | '));
+  });
+
+  await step('canal instável: servidor derruba e o app reconecta sozinho', async () => {
+    await page.dblclick('.channel-row[data-id="109"]');
+    await page.waitForSelector('.player');
+    await waitPlaying('.player-video');
+    const t0 = await page.$eval('.player-video', (v) => v.currentTime);
+    await wait(16000);
+    const t1 = await page.$eval('.player-video', (v) => v.currentTime);
+    assert(hard.liveDrops >= 2, 'servidor não derrubou: ' + hard.liveDrops);
+    assert(t1 - t0 > 12, `vídeo parou: ${t0} -> ${t1}`);
+    assert(await page.isHidden('.player-error'), 'mostrou erro');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.player', { state: 'detached' });
+  });
+
+  await step('canal com áudio AC3: converte e toca com som', async () => {
+    await page.dblclick('.channel-row[data-id="111"]');
+    await page.waitForSelector('.player');
+    await waitPlaying('.player-video', 1.5, 30000);
+    await page.waitForFunction(() => document.querySelector('.player-video').webkitAudioDecodedByteCount > 0, null, { timeout: 15000 })
+      .catch(async () => { throw new Error('sem áudio decodificado\n' + (await page.evaluate(() => window.native.log())).split('\n').slice(-12).join('\n')); });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.player', { state: 'detached' });
+  });
+
+  await step('filme MKV com áudio AC3: toca, avança, troca de faixa', async () => {
+    await page.click('.nav-item[title="Filmes"]');
+    await page.click('.poster-card:has-text("Velocidade Máxima 3")');
+    await page.waitForSelector('.details-actions .btn.primary');
+    await page.click('.details-actions .btn.primary');
+    await page.waitForSelector('.player');
+    await waitPlaying('.player-video', 1, 30000);
+    await wait(1500);
+    assert(await audioOf() > 0, 'sem áudio decodificado');
+    await page.mouse.move(600, 500);
+    const dur = await page.textContent('.time-dur');
+    assert(dur === '0:40', 'duração: ' + dur);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => { const t = document.querySelector('.time-cur').textContent.split(':'); return Number(t[0]) * 60 + Number(t[1]) >= 20; }, null, { timeout: 20000 });
+    await waitPlaying('.player-video', 0.5, 20000);
+    await page.keyboard.press('o');
+    await page.waitForSelector('.p-menu:not(.hidden)');
+    const audio = await page.$$eval('.p-menu-section', (s) => {
+      const sec = s.find((x) => x.querySelector('.p-menu-title').textContent === 'Áudio');
+      return sec ? [...sec.querySelectorAll('.p-menu-item')].map((i) => i.textContent) : [];
+    });
+    assert(audio.length === 2, 'faixas: ' + JSON.stringify(audio));
+    await page.click('.p-menu-item:has-text("Inglês")');
+    await page.keyboard.press('Escape');
+    await waitPlaying('.player-video', 0.5, 20000);
+    await page.mouse.move(610, 500);
+    const cur = await page.textContent('.time-cur');
+    assert(Number(cur.split(':')[1]) >= 20, 'trocar áudio voltou ao início: ' + cur);
+    await shot('19-filme-mkv-ac3');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.player', { state: 'detached' });
+  });
+
+  await step('diagnóstico na tela Conta (sem senha)', async () => {
+    const log = await page.evaluate(() => window.native.log());
+    assert(log.includes('convertendo'), 'diagnóstico sem eventos: ' + log.slice(-300));
+    assert(!log.includes('tv@demo/demo'), 'senha no diagnóstico');
+  });
+  await hard.close();
+
   await app.close();
   await server.close();
   const failed = results.filter((r) => !r.ok);

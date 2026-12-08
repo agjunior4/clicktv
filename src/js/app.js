@@ -1,5 +1,6 @@
 // Estrutura principal: login, menu lateral e navegação entre telas.
 import { h, icon, logo, clear, confirmDialog, isTV } from './util.js';
+import { configureMedia } from './engine.js';
 import { enableTvNav, focusFirst, focusEl } from './tv-nav.js';
 import * as store from './store.js';
 import * as api from './api.js';
@@ -189,6 +190,7 @@ function autoFocus(container) {
 async function start() {
   await store.initStore();
   const info = await window.native.info();
+  configureMedia(info);
   document.body.classList.add(`platform-${info.platform}`);
   if (info.phone) document.body.classList.add('phone');
   if (info.tv) {

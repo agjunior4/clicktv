@@ -1,7 +1,7 @@
 {
   "name": "clicktv-desktop",
   "productName": "Click TV",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Click TV - reprodutor de IPTV para computador",
   "main": "main.js",
   "author": "Click TV",
@@ -10,10 +10,11 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run-tests.js",
-    "dist:mac": "electron-builder --mac zip --arm64 --x64",
+    "dist:mac": "node scripts/fetch-ffmpeg.js && electron-builder --mac zip --arm64 --x64",
     "dist:win": "electron-builder --win nsis --x64",
     "vendor": "node scripts/vendor.js",
-    "postinstall": "node scripts/vendor.js"
+    "postinstall": "node scripts/vendor.js",
+    "ffmpeg": "node scripts/fetch-ffmpeg.js"
   },
   "devDependencies": {
     "@capacitor/cli": "8.3.7",
@@ -36,6 +37,7 @@
     },
     "files": [
       "main.js",
+      "media-server.js",
       "preload.js",
       "package.json",
       "src/**/*"
@@ -64,7 +66,16 @@
           "NSAllowsArbitraryLoads": true
         },
         "LSApplicationCategoryType": "public.app-category.entertainment"
-      }
+      },
+      "extraResources": [
+        {
+          "from": "vendor/ffmpeg/darwin-${arch}/",
+          "to": "ffmpeg/",
+          "filter": [
+            "ffmpeg"
+          ]
+        }
+      ]
     },
     "win": {
       "icon": "build/icon.png",

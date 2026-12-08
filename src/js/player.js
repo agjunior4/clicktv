@@ -73,6 +73,7 @@ class Player {
     this.engine = new Engine(this.video, {
       onError: (msg) => this.showError(msg),
       onTracks: () => this.applyTrackPrefs(),
+      onReconnect: () => { this.hideError(); toast('Reconectando o canal…'); },
     });
     this.keyHandler = (e) => this.onKey(e);
     window.addEventListener('keydown', this.keyHandler, true);
@@ -111,8 +112,8 @@ class Player {
     this.seekThumb = h('div', { class: 'seek-thumb' });
     this.seekHover = h('div', { class: 'seek-hover hidden' });
     this.seek = h('div', { class: 'seek' }, h('div', { class: 'seek-track' }, this.bufferBar, this.playedBar), this.seekThumb, this.seekHover);
-    this.timeCur = h('span', { class: 'time' }, '0:00');
-    this.timeDur = h('span', { class: 'time dim' }, '0:00');
+    this.timeCur = h('span', { class: 'time time-cur' }, '0:00');
+    this.timeDur = h('span', { class: 'time time-dur dim' }, '0:00');
     this.seekRow = h('div', { class: 'seek-row' }, this.timeCur, this.seek, this.timeDur);
     this.bindSeek();
 
@@ -280,6 +281,11 @@ class Player {
     this.poke();
   }
 
+  hideError() {
+    this.errorEl.classList.add('hidden');
+    this.spinner.classList.remove('hidden');
+  }
+
   requeueFormat(fmt) {
     this.queue = this.queue.map((q) => (q.kind === 'LIVE' ? { ...q, url: api.liveUrl(q.id, fmt) } : q));
     toast('Formato dos canais alterado para HLS (.m3u8)');
@@ -299,9 +305,9 @@ class Player {
 
   skip(sec) {
     if (this.isLive) return;
-    const v = this.video;
-    if (!isFinite(v.duration)) return;
-    v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + sec));
+    const e = this.engine;
+    if (!isFinite(e.duration)) return;
+    e.seekTo(Math.max(0, Math.min(e.duration - 1, e.currentTime + sec)));
     this.poke();
   }
 
@@ -355,21 +361,17 @@ class Player {
 
   onTime() {
     if (this.isLive) return;
-    const v = this.video;
-    const d = v.duration;
+    const e = this.engine;
+    const d = e.duration;
     if (!isFinite(d) || d <= 0) return;
-    const c = v.currentTime;
+    const c = e.currentTime;
     this.timeCur.textContent = formatTime(c);
     this.timeDur.textContent = formatTime(d);
     if (!this.dragging) {
       this.playedBar.style.width = `${(c / d) * 100}%`;
       this.seekThumb.style.left = `${(c / d) * 100}%`;
     }
-    if (v.buffered.length) {
-      let end = 0;
-      for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= c + 1) end = Math.max(end, v.buffered.end(i));
-      this.bufferBar.style.width = `${(end / d) * 100}%`;
-    }
+    this.bufferBar.style.width = `${Math.min(100, (e.bufferedEnd() / d) * 100)}%`;
     if (Date.now() - this.lastSave > 10000) this.saveProgress();
   }
 
@@ -379,7 +381,7 @@ class Player {
       return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     };
     this.seek.addEventListener('mousemove', (e) => {
-      const d = this.video.duration;
+      const d = this.engine.duration;
       if (!isFinite(d)) return;
       const p = pos(e);
       this.seekHover.textContent = formatTime(p * d);
@@ -388,7 +390,7 @@ class Player {
     });
     this.seek.addEventListener('mouseleave', () => this.seekHover.classList.add('hidden'));
     this.seek.addEventListener('pointerdown', (e) => {
-      const d = this.video.duration;
+      const d = this.engine.duration;
       if (!isFinite(d)) return;
       this.dragging = true;
       const moveTo = (ev) => {
@@ -406,7 +408,7 @@ class Player {
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
         this.dragging = false;
-        this.video.currentTime = moveTo(ev) * d;
+        this.engine.seekTo(moveTo(ev) * d);
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -445,9 +447,8 @@ class Player {
   saveProgress() {
     const it = this.item;
     if (!it || it.kind === 'LIVE' || this.ended) { this.ended = false; return; }
-    const v = this.video;
-    const d = v.duration;
-    const c = v.currentTime;
+    const d = this.engine.duration;
+    const c = this.engine.currentTime;
     if (!isFinite(d) || d <= 0) return;
     this.lastSave = Date.now();
     if (c < 15) return;

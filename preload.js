@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('native', {
   storeAll: () => ipcRenderer.invoke('store:all'),
   storeSet: (key, value) => ipcRenderer.invoke('store:set', key, value),
   info: () => ipcRenderer.invoke('app:info'),
+  log: (line) => ipcRenderer.invoke('app:log', line),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   setFullscreen: (on) => ipcRenderer.invoke('win:fullscreen', on),
   onFullscreen: (cb) => ipcRenderer.on('win:fullscreen', (_e, on) => cb(on)),

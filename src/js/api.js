@@ -339,15 +339,24 @@ export async function guideEpg(streamId) {
 
 // ---------------- URLs de reprodução ----------------
 
+/**
+ * Usuário/senha no caminho do link, do jeito que os painéis Xtream (e o app Android) esperam:
+ * caracteres como @ ! $ & + , ; = : ficam como estão (são válidos no caminho);
+ * só o que quebraria o link (/ ? # % espaço e acentos) é codificado.
+ */
+export function pathPart(s) {
+  return String(s).replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]/g, (ch) => encodeURIComponent(ch));
+}
+
 export function liveUrl(streamId, format = store.liveFormat()) {
   const c = creds();
-  return `${c.server}/live/${encodeURIComponent(c.username)}/${encodeURIComponent(c.password)}/${streamId}.${format}`;
+  return `${c.server}/live/${pathPart(c.username)}/${pathPart(c.password)}/${streamId}.${format}`;
 }
 export function movieUrl(m) {
   const c = creds();
-  return `${c.server}/movie/${encodeURIComponent(c.username)}/${encodeURIComponent(c.password)}/${m.id}.${m.extension}`;
+  return `${c.server}/movie/${pathPart(c.username)}/${pathPart(c.password)}/${m.id}.${m.extension}`;
 }
 export function episodeUrl(e) {
   const c = creds();
-  return `${c.server}/series/${encodeURIComponent(c.username)}/${encodeURIComponent(c.password)}/${e.id}.${e.extension}`;
+  return `${c.server}/series/${pathPart(c.username)}/${pathPart(c.password)}/${e.id}.${e.extension}`;
 }

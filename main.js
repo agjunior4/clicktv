@@ -3,6 +3,8 @@ const { app, BrowserWindow, ipcMain, net, session, Menu, shell } = require('elec
 const path = require('path');
 const fs = require('fs');
 
+const mediaServer = require('./media-server');
+
 const isMac = process.platform === 'darwin';
 // Mesma identificação do Click TV para Android/TV (os painéis já reconhecem este app).
 const USER_AGENT = 'ClickTV/1.1 (Linux; Android TV)';
@@ -132,6 +134,7 @@ ipcMain.handle('xtream:call', async (_e, req) => {
     if (resp.error) return { error: resp.error };
     if (resp.status !== 404) break;
   }
+  if (resp.status !== 200) log('api', req.action || 'login', 'status', resp.status);
   if (resp.status === 401 || resp.status === 403) return { error: `Acesso negado pelo servidor (${resp.status}). Confira usuário e senha.`, auth: true };
   if (resp.status === 404) {
     return { error: 'Servidor respondeu com erro 404: o endereço não parece ser de um servidor Xtream. Use o mesmo endereço que funciona na TV ou no celular (ex.: http://servidor.com:8080).' };
@@ -146,7 +149,22 @@ ipcMain.handle('xtream:call', async (_e, req) => {
   return base !== req.server ? { data, server: base } : { data };
 });
 
-ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+// ---------------- Diagnóstico (últimos eventos, para o usuário copiar na tela Conta) ----------------
+const logLines = [];
+function log(...parts) {
+  const line = `${new Date().toISOString().slice(11, 19)} ${parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ')}`;
+  logLines.push(line.replace(/(\/(?:live|movie|series)\/)[^/]+\/[^/]+\//g, '$1***/***/').replace(/(username|password)=[^&\s]+/g, '$1=***'));
+  if (logLines.length > 300) logLines.shift();
+}
+ipcMain.handle('app:log', (_e, line) => { if (line) log('ui', String(line).slice(0, 500)); return logLines.join('\n'); });
+
+let media = null;
+ipcMain.handle('app:info', () => ({
+  version: app.getVersion(),
+  platform: process.platform,
+  mediaBase: media ? media.base : null,
+  ffmpeg: media ? media.hasFfmpeg() : false,
+}));
 ipcMain.handle('app:open-external', (_e, url) => {
   if (/^https?:\/\//i.test(url)) shell.openExternal(url);
 });
@@ -294,7 +312,8 @@ app.whenReady().then(() => {
   app.setAboutPanelOptions({ applicationName: 'Click TV', applicationVersion: app.getVersion(), copyright: 'Reprodutor de IPTV' });
   configureSession();
   buildMenu();
-  createWindow();
+  media = mediaServer.create({ userAgent: USER_AGENT, ffmpegPath: mediaServer.findFfmpeg(app), log });
+  media.start().then((base) => log('media', 'pronto em', base, media.hasFfmpeg() ? 'com FFmpeg' : 'sem FFmpeg')).finally(createWindow);
   app.on('activate', () => { if (!mainWindow) createWindow(); });
 });
 
@@ -302,4 +321,4 @@ app.on('window-all-closed', () => {
   flushStore();
   app.quit();
 });
-app.on('before-quit', flushStore);
+app.on('before-quit', () => { flushStore(); if (media) media.stop(); });

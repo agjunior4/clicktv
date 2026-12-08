@@ -6,3 +6,4 @@ dist-webos/
 build-ios/
 test/screenshots*/
 .DS_Store
+vendor/ffmpeg/

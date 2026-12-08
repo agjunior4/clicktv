@@ -77,6 +77,10 @@ export function accountView(nav) {
           h('div', { class: 'fields' }, field('Versão', version || '...')),
           h('div', { class: 'row gap wrap' },
             h('button', { class: 'btn ghost', onclick: () => { api.clearCache(); toast('Listas atualizadas'); nav.go('home'); } }, icon('refresh', 20), 'Atualizar listas'),
+            window.native.log ? h('button', { class: 'btn ghost', onclick: async () => {
+              const text = await window.native.log();
+              try { await navigator.clipboard.writeText(`Click TV ${version} — diagnóstico\n${text}`); toast('Diagnóstico copiado. Cole na conversa com o suporte.'); } catch (e) { toast('Não foi possível copiar.'); }
+            } }, icon('info', 20), 'Copiar diagnóstico') : null,
             h('button', { class: 'btn danger', onclick: async () => { if (await confirmDialog(isTV() ? 'Sair da sua conta nesta TV?' : isPhone() ? 'Sair da sua conta neste celular?' : 'Sair da sua conta neste computador?', { ok: 'Sair', danger: true })) nav.logout(); } }, icon('logout', 20), 'Sair da conta')),
           h('p', { class: 'disclaimer' }, 'O Click TV é apenas um reprodutor. Não vendemos nem fornecemos canais, filmes ou listas.'))));
   }

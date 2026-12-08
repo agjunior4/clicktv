@@ -4,6 +4,11 @@ const fs = require('fs');
 const path = require('path');
 
 const MEDIA = path.join(__dirname, 'media');
+// Casos difíceis, como nos painéis reais:
+const AC3_CHANNEL = 111; // canal ao vivo com áudio AC3 (o Chromium não decodifica)
+const FLAKY_CHANNEL = 109; // canal que derruba a conexão a cada 6 s
+const MKV_MOVIE = 205; // filme .mkv com duas faixas de áudio AC3
+const reEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const movieNames = ['Horizonte Perdido', 'A Última Fronteira', 'Noite em Lisboa', 'Código Vermelho', 'O Jardim Secreto',
   'Velocidade Máxima 3', 'Mar Aberto', 'Cidade de Neon', 'O Silêncio', 'Rota 66', 'Amor em Paris', 'Planeta Gelo',
   'Missão Alfa', 'O Herdeiro', 'Sombras do Passado', 'Dia de Sorte', 'A Grande Virada', 'Tempestade', 'Eclipse', 'Raízes'];
@@ -49,7 +54,7 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
       case 'get_vod_categories':
         return [{ category_id: '10', category_name: 'Lançamentos' }, { category_id: '11', category_name: 'Ação' }, { category_id: '12', category_name: 'Drama' }];
       case 'get_vod_streams':
-        return movieNames.map((name, i) => ({ name, stream_id: 200 + i, stream_icon: img('m', i, name, 300, 450), rating: String(5.5 + (i % 9) * 0.5), added: String(n - i * 86400 * 3), category_id: String(10 + (i % 3)), container_extension: 'mp4' }));
+        return movieNames.map((name, i) => ({ name, stream_id: 200 + i, stream_icon: img('m', i, name, 300, 450), rating: String(5.5 + (i % 9) * 0.5), added: String(n - i * 86400 * 3), category_id: String(10 + (i % 3)), container_extension: 200 + i === MKV_MOVIE ? 'mkv' : 'mp4' }));
       case 'get_series_categories':
         return [{ category_id: '20', category_name: 'Policial' }, { category_id: '21', category_name: 'Drama' }];
       case 'get_series':
@@ -59,7 +64,7 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
         const name = movieNames[i];
         return {
           info: { movie_image: img('m', i, name, 300, 450), backdrop_path: [img('b', i, name, 1280, 720)], plot: 'Quando tudo parece perdido, um grupo improvável precisa enfrentar o maior desafio de suas vidas nesta aventura emocionante.', genre: 'Ação, Aventura', director: 'Ana Ribeiro', cast: 'Carlos Lima, Júlia Prado, Rafael Torres', releasedate: '2024-05-10', duration: '01:58:00', rating: '7.8' },
-          movie_data: { stream_id: 200 + i, name, container_extension: 'mp4', category_id: String(10 + (i % 3)) },
+          movie_data: { stream_id: 200 + i, name, container_extension: 200 + i === MKV_MOVIE ? 'mkv' : 'mp4', category_id: String(10 + (i % 3)) },
         };
       }
       case 'get_series_info': {
@@ -105,11 +110,29 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
   }
 
   /** "Ao vivo": envia o .ts em ritmo de tempo real, sem parar. */
-  function sendLive(res) {
+  const liveClock = {};
+  function sendLive(res, { file = 'live.ts', dropAfterMs = 0 } = {}) {
     res.writeHead(200, { 'Content-Type': 'video/mp2t' });
-    const data = fs.readFileSync(path.join(MEDIA, 'live.ts'));
-    const bytesPerSec = data.length / 30;
+    const data = fs.readFileSync(path.join(MEDIA, file));
+    if (dropAfterMs) setTimeout(() => { liveDrops++; res.destroy(); }, dropAfterMs);
+    const secs = file === 'live-long.ts' ? 180 : 30;
+    const bytesPerSec = data.length / secs;
     let pos = 0;
+    if (dropAfterMs) {
+      // Canal "de verdade": ao reconectar, continua do ponto atual da transmissão (relógio), não do começo.
+      liveClock[file] = liveClock[file] || Date.now();
+      pos = Math.floor((((Date.now() - liveClock[file]) / 1000) * bytesPerSec) / 188) * 188;
+      if (pos >= data.length - bytesPerSec * 20) { liveClock[file] = Date.now(); pos = 0; }
+      res.write(data.subarray(pos, pos + Math.floor(bytesPerSec * 3 / 188) * 188));
+      pos += Math.floor(bytesPerSec * 3 / 188) * 188;
+      const timer = setInterval(() => {
+        const end = Math.min(data.length, pos + Math.floor(bytesPerSec / 4 / 188) * 188);
+        res.write(data.subarray(pos, end));
+        pos = end >= data.length ? 0 : end;
+      }, 250);
+      res.on('close', () => clearInterval(timer));
+      return;
+    }
     // Mandar uns segundos adiantado para o player começar logo
     const first = Math.floor(bytesPerSec * 3 / 188) * 188;
     res.write(data.subarray(0, first));
@@ -124,6 +147,8 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
   }
 
   const seenAgents = new Set();
+  const streamPaths = [];
+  let liveDrops = 0;
   const blockedBrowser = [];
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -152,9 +177,14 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
         res.end(svg(u.searchParams.get('t') || '', Number(u.searchParams.get('w')) || 300, Number(u.searchParams.get('h')) || 450, kind === 'b' || kind === 'sb' ? 'b' : kind));
         return;
       }
-      const live = new RegExp(`^/live/${user}/${pass}/(\\d+)\\.(ts|m3u8)$`).exec(p);
+      if (/^\/(live|movie|series)\//.test(p)) streamPaths.push(req.url);
+      // Como os painéis reais: o usuário vem no caminho exatamente como é (com @), sem %40.
+      const U = reEsc(user);
+      const P = reEsc(pass);
+      const live = new RegExp(`^/live/${U}/${P}/(\\d+)\\.(ts|m3u8)$`).exec(req.url.split('?')[0]);
       if (live) {
-        if (live[2] === 'ts') sendLive(res);
+        const id = Number(live[1]);
+        if (live[2] === 'ts') sendLive(res, { file: id === AC3_CHANNEL ? 'live-ac3.ts' : id === FLAKY_CHANNEL ? 'live-long.ts' : 'live.ts', dropAfterMs: id === FLAKY_CHANNEL ? 6000 : 0 });
         else { res.writeHead(302, { Location: '/hls/index.m3u8' }); res.end(); }
         return;
       }
@@ -163,13 +193,12 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
         sendFile(req, res, f, p.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t');
         return;
       }
-      if (new RegExp(`^/(movie|series)/${user}/${pass}/\\d+\\.mp4$`).test(p)) {
+      if (new RegExp(`^/(movie|series)/${U}/${P}/\\d+\\.mp4$`).test(req.url.split('?')[0])) {
         sendFile(req, res, path.join(MEDIA, 'movie.mp4'), 'video/mp4');
         return;
       }
-      if (new RegExp(`^/(movie|series)/${user}/${pass}/\\d+\\.mkv$`).test(p)) {
-        res.writeHead(200, { 'Content-Type': 'video/x-matroska' });
-        res.end(Buffer.alloc(2000));
+      if (new RegExp(`^/(movie|series)/${U}/${P}/\\d+\\.mkv$`).test(req.url.split('?')[0])) {
+        sendFile(req, res, path.join(MEDIA, 'movie-ac3.mkv'), 'video/x-matroska');
         return;
       }
       res.writeHead(404);
@@ -182,7 +211,7 @@ function start(port = 0, { user = 'demo', pass = 'demo', browser = false } = {})
 
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
-    resolve({ url: base, seenAgents, blockedBrowser, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) });
+    resolve({ url: base, seenAgents, blockedBrowser, streamPaths, get liveDrops() { return liveDrops; }, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) });
   }));
 }
 

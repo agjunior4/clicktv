@@ -159,6 +159,33 @@ async function remoteKey(keyCode) {
     await waitPlaying('.preview-video');
   });
 
+  await step('canal que cai: o app reconecta sozinho, sem mostrar erro', async () => {
+    await page.focus('.channel-row[data-id="101"]');
+    await page.waitForTimeout(800);
+    await press('Enter');
+    await page.waitForSelector('.player');
+    await waitPlaying('.player-video');
+    await press('1');
+    await press('0');
+    await press('Enter');
+    await page.waitForFunction(() => document.querySelector('.p-title').textContent.includes('Games Channel'));
+    await waitPlaying('.player-video');
+    const t0 = await page.$eval('.player-video', (v) => v.currentTime);
+    const start = Date.now();
+    let advanced = 0;
+    let last = t0;
+    while (Date.now() - start < 28000) {
+      await page.waitForTimeout(1000);
+      const t = await page.$eval('.player-video', (v) => v.currentTime);
+      if (t > last) advanced += Math.min(t - last, 1.5);
+      last = t;
+    }
+    assert(advanced > 18, `assistiu só ${advanced.toFixed(1)}s em 28s`);
+    assert(await page.isHidden('.player-error'), 'mostrou erro');
+    await remoteKey(461);
+    await page.waitForSelector('.player', { state: 'detached' });
+  });
+
   await step('filmes: abrir cartaz, assistir, ◀▶ pulam, ▼ opções, Voltar', async () => {
     await goSection('Filmes');
     await page.waitForSelector('.poster-card');
