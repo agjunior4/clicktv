@@ -1,7 +1,7 @@
 {
   "name": "clicktv-desktop",
   "productName": "Click TV",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Click TV - reprodutor de IPTV para computador",
   "main": "main.js",
   "author": "Click TV",

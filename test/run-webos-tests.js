@@ -76,6 +76,14 @@ async function remoteKey(keyCode) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(`file://${APP}`);
 
+  await step('abertura animada da marca (5 s) e some sozinha', async () => {
+    await page.waitForSelector('.intro svg', { state: 'attached' });
+    assert(fs.existsSync(path.join(path.dirname(APP), 'audio', 'intro.m4a')), 'áudio da abertura ausente no pacote');
+    await page.waitForTimeout(3300);
+    await shot('00-abertura');
+    await page.waitForSelector('.intro', { state: 'detached', timeout: 8000 });
+  });
+
   await step('abre no login com o foco no servidor (modo TV)', async () => {
     await page.waitForSelector('.login');
     assert(await page.evaluate(() => document.body.classList.contains('tv')), 'sem classe tv');

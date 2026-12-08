@@ -36,6 +36,8 @@ async function web() {
   });
   fs.copyFileSync(path.join(ROOT, 'src', 'css', 'app.css'), path.join(WWW, 'css', 'app.css'));
   for (const f of ['hls.min.js', 'mpegts.js']) fs.copyFileSync(path.join(ROOT, 'src', 'vendor', f), path.join(WWW, 'vendor', f));
+  fs.mkdirSync(path.join(WWW, 'audio'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'src', 'audio', 'intro.m4a'), path.join(WWW, 'audio', 'intro.m4a'));
   fs.writeFileSync(path.join(WWW, 'index.html'), `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>

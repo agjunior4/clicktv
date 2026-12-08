@@ -1,6 +1,7 @@
 // Estrutura principal: login, menu lateral e navegação entre telas.
 import { h, icon, logo, clear, confirmDialog, isTV } from './util.js';
 import { configureMedia } from './engine.js';
+import { playIntro } from './intro.js';
 import { enableTvNav, focusFirst, focusEl } from './tv-nav.js';
 import * as store from './store.js';
 import * as api from './api.js';
@@ -188,6 +189,8 @@ function autoFocus(container) {
 }
 
 async function start() {
+  // Abertura animada por cima enquanto o app carrega por trás (testes automáticos pulam).
+  if (!/[?&]nointro/.test(location.search) && !window.__CLICKTV_NO_INTRO) playIntro();
   await store.initStore();
   const info = await window.native.info();
   configureMedia(info);

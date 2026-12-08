@@ -158,6 +158,8 @@ async function main() {
 
   fs.writeFileSync(path.join(APP, 'css', 'app.css'), legacyCss(fs.readFileSync(path.join(ROOT, 'src', 'css', 'app.css'), 'utf8')));
   for (const f of ['hls.min.js', 'mpegts.js']) fs.copyFileSync(path.join(ROOT, 'src', 'vendor', f), path.join(APP, 'vendor', f));
+  fs.mkdirSync(path.join(APP, 'audio'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'src', 'audio', 'intro.m4a'), path.join(APP, 'audio', 'intro.m4a'));
 
   fs.writeFileSync(path.join(APP, 'index.html'), `<!DOCTYPE html>
 <html lang="pt-BR">

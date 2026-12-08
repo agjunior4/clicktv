@@ -713,3 +713,43 @@ body.phone .dialog { min-width: 0; width: calc(100vw - 40px); }
 @media (orientation: landscape) {
   body.phone .p-menu, body.phone .p-list { top: 0; left: auto; width: 360px; height: auto; border-radius: 0; border-top: 0; border-left: 1px solid #222; }
 }
+
+/* ---------------- Abertura animada ---------------- */
+.intro { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: #090909; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; transition: opacity .45s ease, transform .45s ease; }
+.intro.intro-out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.intro-glow { position: absolute; width: 90vmin; height: 90vmin; border-radius: 50%; background: radial-gradient(circle, rgba(229, 250, 0, .22) 0%, rgba(229, 250, 0, .06) 38%, rgba(229, 250, 0, 0) 70%); opacity: 0; animation: introGlow 2.4s ease-out 2.2s forwards; }
+.intro-rings { position: absolute; width: 0; height: 0; }
+.intro-rings i { position: absolute; left: -16vmin; top: -16vmin; width: 32vmin; height: 32vmin; border: 2px solid rgba(229, 250, 0, .55); border-radius: 30%; opacity: 0; animation: introRing 1.6s ease-out forwards; }
+.intro-rings i:nth-child(1) { animation-delay: .15s; }
+.intro-rings i:nth-child(2) { animation-delay: 2.15s; }
+.intro-rings i:nth-child(3) { animation-delay: 2.45s; }
+.intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
+.intro-logo { position: relative; width: 32vmin; height: 32vmin; min-width: 150px; min-height: 150px; border-radius: 22%; overflow: hidden; transform: scale(0); animation: introPop .7s cubic-bezier(.2, 1.6, .4, 1) .05s forwards, introZoom 1s cubic-bezier(.6, 0, .4, 1) 3.95s forwards; }
+.intro-logo svg { display: block; }
+.ilogo-letter { fill-opacity: 0; stroke: #090909; stroke-width: 3; stroke-linejoin: round; animation: introDraw .75s ease-in-out forwards, introFill .35s ease-out forwards; }
+.ilogo-dot { animation: introDraw .75s ease-in-out forwards, introFill .35s ease-out forwards, introDot .8s ease-out 1.9s; }
+.ilogo-badge { opacity: 0; animation: introBadge .65s cubic-bezier(.2, 1.5, .4, 1) 2s forwards; }
+.ilogo-play { animation: introPlay .9s ease-in-out 2.6s 2; transform-box: fill-box; transform-origin: 50% 50%; }
+.intro-shine { position: absolute; top: -20%; left: -60%; width: 40%; height: 140%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); transform: skewX(-20deg); animation: introShine .9s ease-in-out 2.75s forwards; }
+.intro-word { display: flex; align-items: center; margin-top: 4.5vmin; font-size: 5.2vmin; font-weight: 800; letter-spacing: .14em; color: #fff; }
+.intro-word span { opacity: 0; transform: translateY(14px); animation: introLetter .45s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.intro-word b { width: 1.2vmin; }
+.intro-word .tv { color: #E5FA00; }
+.intro-word span:nth-child(1) { animation-delay: 2.75s; } .intro-word span:nth-child(2) { animation-delay: 2.81s; }
+.intro-word span:nth-child(3) { animation-delay: 2.87s; } .intro-word span:nth-child(4) { animation-delay: 2.93s; }
+.intro-word span:nth-child(5) { animation-delay: 2.99s; } .intro-word span:nth-child(7) { animation-delay: 3.12s; }
+.intro-word span:nth-child(8) { animation-delay: 3.2s; }
+.intro-tag { margin-top: 1.4vmin; font-size: 2.1vmin; color: rgba(255, 255, 255, .55); letter-spacing: .32em; text-transform: uppercase; opacity: 0; animation: introFade .6s ease-out 3.35s forwards; }
+.intro-reduced * { animation-duration: .01s !important; animation-delay: 0s !important; }
+@keyframes introPop { 0% { transform: scale(0) rotate(-12deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes introZoom { 0% { transform: scale(1); } 100% { transform: scale(1.12); } }
+@keyframes introDraw { to { stroke-dashoffset: 0; } }
+@keyframes introFill { to { fill-opacity: 1; stroke-width: 0; } }
+@keyframes introBadge { 0% { opacity: 0; transform: translate(60px, 50px) rotate(30deg) scale(.4); } 100% { opacity: 1; transform: none; } }
+@keyframes introPlay { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes introDot { 0% { transform: translateY(0); } 40% { transform: translateY(-22px); } 70% { transform: translateY(0); } 85% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+@keyframes introShine { 0% { left: -60%; } 100% { left: 130%; } }
+@keyframes introGlow { 0% { opacity: 0; transform: scale(.6); } 40% { opacity: 1; } 100% { opacity: .8; transform: scale(1); } }
+@keyframes introRing { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(2.3); } }
+@keyframes introLetter { to { opacity: 1; transform: none; } }
+@keyframes introFade { to { opacity: 1; } }

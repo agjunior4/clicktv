@@ -53,6 +53,16 @@ async function main() {
   page = await app.firstWindow();
   page.on('pageerror', (e) => console.log('    [erro na página]', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.log('    [console]', m.text()); });
+  await step('abertura animada da marca (5 s) e some sozinha', async () => {
+    await page.waitForSelector('.intro svg', { state: 'attached' });
+    // Electron toca AAC: confere que a locução+trilha carrega e tem ~5 s.
+    const dur = await page.evaluate(() => new Promise((ok) => { const a = new Audio('audio/intro.m4a'); a.onloadedmetadata = () => ok(a.duration); a.onerror = () => ok(-1); }));
+    assert(dur > 4.5 && dur < 5.5, 'áudio da abertura não carregou: ' + dur);
+    await page.waitForTimeout(3300);
+    await shot('00-abertura');
+    await page.waitForSelector('.intro', { state: 'detached', timeout: 8000 });
+  });
+
   await page.waitForSelector('.login');
 
   await step('login: senha errada mostra erro', async () => {
@@ -288,6 +298,8 @@ async function main() {
       env: { ...process.env, CLICKTV_USER_DATA: userData, NODE_OPTIONS: '' },
     });
     page = await app.firstWindow();
+    await page.keyboard.press('Escape'); // pula a abertura
+    await page.waitForSelector('.intro', { state: 'detached', timeout: 8000 });
     await page.waitForSelector('.hero-title');
     await page.waitForSelector('.shelf h2:has-text("Continuar assistindo")');
   });

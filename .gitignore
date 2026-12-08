@@ -7,3 +7,4 @@ build-ios/
 test/screenshots*/
 .DS_Store
 vendor/ffmpeg/
+assets-src/*.wav
